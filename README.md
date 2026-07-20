@@ -1,170 +1,240 @@
-# GA002 — Genetic Algorithm for Logistics
+# GA002 — Genetic Algorithm
 
-โปรเจกต์นี้ศึกษาและพัฒนา **Genetic Algorithm (GA)** สำหรับแก้ปัญหาในงาน **logistics** เช่น การจัดเส้นทางขนส่ง การจัดลำดับการส่งสินค้า การจัดสรรรถ และการลดต้นทุนการดำเนินงาน
+โปรเจกต์นี้จัดทำขึ้นเพื่อศึกษาและทดลองใช้งาน **Genetic Algorithm (GA)** ซึ่งเป็นอัลกอริทึมสำหรับค้นหาคำตอบที่เหมาะสม โดยประยุกต์แนวคิดจากกระบวนการคัดเลือกตามธรรมชาติ
 
-> ในโปรเจกต์นี้คำว่า **GA** หมายถึง Genetic Algorithm ในบริบทของ logistics ไม่ได้หมายถึง Logistic Regression
+GA เป็นชื่อของวิธีการทางอัลกอริทึม เช่นเดียวกับ DFS, BFS หรือ Dijkstra แต่มีแนวทางการทำงานต่างกัน โดย GA จะค้นหาคำตอบจากประชากรหลายคำตอบพร้อมกัน และค่อย ๆ ปรับปรุงคำตอบผ่านกระบวนการวิวัฒนาการ
 
-## เป้าหมายของโปรเจกต์
+## Genetic Algorithm คืออะไร
 
-- ค้นหาแผนการขนส่งที่มีต้นทุนต่ำภายใต้ข้อจำกัดที่กำหนด
-- ลดระยะทาง เวลาเดินทาง จำนวนรถ หรือค่าใช้จ่ายรวม
-- รองรับปัญหาที่มีพื้นที่คำตอบขนาดใหญ่ ซึ่งการทดลองทุกคำตอบทำได้ยาก
-- เปรียบเทียบคุณภาพคำตอบและเวลาในการประมวลผลของ GA ในแต่ละรูปแบบ
+Genetic Algorithm เป็นอัลกอริทึมประเภท **metaheuristic** เหมาะสำหรับปัญหาที่มีพื้นที่คำตอบขนาดใหญ่ ซับซ้อน หรือไม่สามารถค้นหาคำตอบที่ดีที่สุดด้วยวิธีตรงไปตรงมาได้ในเวลาที่เหมาะสม
 
-## ตัวอย่างปัญหาที่สามารถนำมาศึกษา
+GA ไม่รับประกันว่าจะพบคำตอบที่ดีที่สุดเสมอ แต่สามารถค้นหาคำตอบที่มีคุณภาพดีได้ภายในเวลาที่กำหนด
 
-- **Traveling Salesman Problem (TSP):** หาเส้นทางที่สั้นที่สุดสำหรับการเดินทางผ่านทุกจุด
-- **Vehicle Routing Problem (VRP):** จัดเส้นทางให้รถหลายคันเพื่อส่งสินค้าให้ลูกค้า
-- **Capacitated VRP (CVRP):** จัดเส้นทางโดยคำนึงถึงความจุของรถ
-- **VRP with Time Windows (VRPTW):** จัดเส้นทางโดยคำนึงถึงช่วงเวลารับหรือส่งสินค้า
-- **Fleet Assignment:** จัดสรรรถให้เหมาะกับงานและปริมาณสินค้า
-- **Delivery Scheduling:** จัดลำดับและช่วงเวลาการส่งสินค้า
+## แนวคิดหลัก
 
-## แนวคิดของ Genetic Algorithm
+คำศัพท์สำคัญของ Genetic Algorithm มีดังนี้:
 
-GA เลียนแบบกระบวนการคัดเลือกตามธรรมชาติ โดยเริ่มจากกลุ่มคำตอบหลายชุด แล้วปรับปรุงคำตอบผ่านหลาย generation
-
-1. สร้างประชากรเริ่มต้น (initial population)
-2. ประเมินคุณภาพของแต่ละคำตอบด้วย fitness function
-3. คัดเลือกคำตอบที่เหมาะสมเป็น parent
-4. ผสมคำตอบด้วย crossover
-5. สุ่มเปลี่ยนบางส่วนด้วย mutation
-6. สร้างประชากรรุ่นใหม่ และทำซ้ำจนถึงเงื่อนไขหยุด
-
-## การออกแบบคำตอบสำหรับงาน Logistics
-
-### Chromosome
-
-Chromosome ใช้แทนแผนการขนส่งหนึ่งแผน ตัวอย่างเช่น ลำดับจุดส่งสินค้า:
-
-```text
-[Depot, C3, C1, C4, C2, Depot]
-```
-
-กรณีมีรถหลายคัน สามารถใช้ตัวคั่นเพื่อแบ่งเส้นทาง:
-
-```text
-[C3, C1, |, C4, C2]
-```
-
-ตัวอย่างนี้หมายถึง:
-
-- รถคันที่ 1: `Depot -> C3 -> C1 -> Depot`
-- รถคันที่ 2: `Depot -> C4 -> C2 -> Depot`
-
-### Fitness Function
-
-Fitness function ควรสะท้อนเป้าหมายและข้อจำกัดของปัญหา ตัวอย่างฟังก์ชันต้นทุน:
-
-```text
-total_cost = distance_cost
-           + vehicle_cost
-           + overtime_cost
-           + capacity_penalty
-           + time_window_penalty
-```
-
-หากออกแบบให้ GA ทำการ maximize สามารถแปลงต้นทุนเป็น fitness ได้ เช่น:
-
-```text
-fitness = 1 / (1 + total_cost)
-```
-
-ค่า penalty ควรสูงพอที่จะลดโอกาสเลือกคำตอบที่ผิดข้อจำกัด แต่ไม่สูงจนประชากรสูญเสียความหลากหลายเร็วเกินไป
-
-### Genetic Operators
-
-- **Selection:** Tournament Selection หรือ Roulette Wheel Selection
-- **Crossover:** Order Crossover (OX), Partially Mapped Crossover (PMX) หรือ Route-based Crossover
-- **Mutation:** Swap, Inversion, Insertion หรือ Relocation
-- **Elitism:** เก็บคำตอบที่ดีที่สุดบางส่วนไว้ใน generation ถัดไป
-
-Operator สำหรับปัญหาเส้นทางควรรักษาเงื่อนไขที่ลูกค้าแต่ละรายต้องปรากฏเพียงครั้งเดียว หรือมีขั้นตอนซ่อมคำตอบ (repair) หลัง crossover และ mutation
-
-## ข้อมูลนำเข้าที่คาดหวัง
-
-ชุดข้อมูลสำหรับทดลองควรมีข้อมูลอย่างน้อยดังนี้:
-
-| ข้อมูล | คำอธิบาย |
+| คำศัพท์ | ความหมาย |
 | --- | --- |
-| Depot | ตำแหน่งศูนย์กระจายสินค้า |
-| Customers | ตำแหน่งลูกค้าหรือจุดส่งสินค้า |
-| Distance/Time Matrix | ระยะทางหรือเวลาเดินทางระหว่างจุด |
-| Demand | ปริมาณสินค้าที่ลูกค้าแต่ละรายต้องการ |
-| Vehicle Capacity | ความจุสูงสุดของรถแต่ละคัน |
-| Time Windows | ช่วงเวลาที่สามารถรับหรือส่งสินค้าได้ (ถ้ามี) |
-| Service Time | เวลาที่ใช้ให้บริการ ณ จุดส่งสินค้า (ถ้ามี) |
+| Population | กลุ่มคำตอบทั้งหมดในแต่ละรอบ |
+| Individual | คำตอบหนึ่งชุดใน population |
+| Chromosome | รูปแบบข้อมูลที่ใช้แทน individual |
+| Gene | ส่วนย่อยของ chromosome |
+| Fitness | คะแนนที่ใช้วัดคุณภาพของคำตอบ |
+| Generation | รอบของการสร้างและปรับปรุง population |
+| Selection | การเลือก parent สำหรับสร้างคำตอบรุ่นใหม่ |
+| Crossover | การผสมข้อมูลจาก parent ตั้งแต่สองคำตอบขึ้นไป |
+| Mutation | การสุ่มเปลี่ยนข้อมูลบางส่วนของคำตอบ |
+| Elitism | การเก็บคำตอบที่ดีที่สุดไว้ใน generation ถัดไป |
 
-## ตัวชี้วัดผลลัพธ์
+## ขั้นตอนการทำงาน
 
-- ต้นทุนรวม
-- ระยะทางรวม
-- เวลาเดินทางรวม
-- จำนวนรถที่ใช้
-- จำนวนหรือขนาดของ constraint violations
-- ค่า fitness ที่ดีที่สุดและค่าเฉลี่ยในแต่ละ generation
-- เวลาในการประมวลผล
+1. กำหนดรูปแบบ chromosome สำหรับแทนคำตอบ
+2. สร้าง initial population แบบสุ่ม
+3. คำนวณ fitness ของ individual แต่ละตัว
+4. เลือก parent จาก population
+5. สร้าง offspring ด้วย crossover
+6. เปลี่ยนแปลง offspring บางส่วนด้วย mutation
+7. สร้าง population สำหรับ generation ถัดไป
+8. ทำซ้ำจนถึงเงื่อนไขหยุด
+9. คืนค่า individual ที่มี fitness ดีที่สุด
 
-ควรทดสอบแต่ละ configuration หลายรอบ เนื่องจาก GA มีองค์ประกอบแบบสุ่ม และควรรายงานค่าเฉลี่ย ส่วนเบี่ยงเบนมาตรฐาน และคำตอบที่ดีที่สุด
+```text
+Initial Population
+        |
+        v
+Evaluate Fitness
+        |
+        v
+     Selection
+        |
+        v
+     Crossover
+        |
+        v
+      Mutation
+        |
+        v
+  New Generation
+        |
+        +----> ทำซ้ำจนถึงเงื่อนไขหยุด
+```
 
-## ค่าพารามิเตอร์หลัก
+## Pseudocode
+
+```text
+population = initialize_population()
+
+while not stop_condition:
+    fitness_scores = evaluate(population)
+    parents = select(population, fitness_scores)
+    offspring = crossover(parents)
+    offspring = mutate(offspring)
+    population = replace(population, offspring)
+
+return best_individual(population)
+```
+
+## ตัวอย่าง Chromosome
+
+รูปแบบ chromosome ขึ้นอยู่กับปัญหาที่ต้องการแก้
+
+### Binary Encoding
+
+```text
+[1, 0, 1, 1, 0, 0, 1]
+```
+
+เหมาะกับปัญหาที่แต่ละตัวเลือกมีสถานะเปิด/ปิด หรือเลือก/ไม่เลือก
+
+### Integer Encoding
+
+```text
+[3, 1, 4, 2, 5]
+```
+
+เหมาะกับปัญหาการเรียงลำดับหรือการเลือกค่าจำนวนเต็ม
+
+### Real-valued Encoding
+
+```text
+[0.25, -1.40, 3.75, 2.10]
+```
+
+เหมาะกับปัญหาที่ต้องค้นหาค่าพารามิเตอร์แบบต่อเนื่อง
+
+## Fitness Function
+
+Fitness function เป็นส่วนที่กำหนดว่า individual ใดเป็นคำตอบที่ดี การออกแบบ fitness function จึงต้องสอดคล้องกับเป้าหมายของปัญหา
+
+ตัวอย่างปัญหาแบบ maximize:
+
+```text
+fitness(x) = objective_value(x)
+```
+
+ตัวอย่างการแปลงปัญหา minimize ให้เป็นค่า fitness ที่มากขึ้นเมื่อคำตอบดีขึ้น:
+
+```text
+fitness(x) = 1 / (1 + cost(x))
+```
+
+หากปัญหามีข้อจำกัด สามารถหักคะแนนคำตอบที่ผิดข้อจำกัดด้วย penalty:
+
+```text
+fitness(x) = objective_value(x) - penalty(x)
+```
+
+## Genetic Operators
+
+### Selection
+
+วิธีเลือก parent ที่ใช้บ่อย:
+
+- Roulette Wheel Selection
+- Tournament Selection
+- Rank Selection
+
+### Crossover
+
+วิธีผสม chromosome ที่ใช้บ่อย:
+
+- One-point Crossover
+- Two-point Crossover
+- Uniform Crossover
+- Order Crossover
+
+### Mutation
+
+วิธี mutation ที่ใช้บ่อย:
+
+- Bit Flip
+- Swap
+- Insertion
+- Inversion
+- Random Resetting
+
+การเลือก operator ต้องเหมาะกับรูปแบบ chromosome และต้องไม่ทำให้คำตอบเสียรูปแบบที่ปัญหากำหนด
+
+## เงื่อนไขหยุด
+
+การทำงานของ GA สามารถหยุดเมื่อเกิดเงื่อนไขใดเงื่อนไขหนึ่ง เช่น:
+
+- ทำงานครบจำนวน generation ที่กำหนด
+- พบคำตอบที่มี fitness ถึงเป้าหมาย
+- fitness ไม่ดีขึ้นติดต่อกันหลาย generation
+- ใช้เวลาประมวลผลครบตามกำหนด
+
+## Parameters
 
 | Parameter | ความหมาย |
 | --- | --- |
-| `population_size` | จำนวน chromosome ในประชากร |
-| `generations` | จำนวนรอบสูงสุดของการวิวัฒนาการ |
-| `crossover_rate` | ความน่าจะเป็นในการ crossover |
-| `mutation_rate` | ความน่าจะเป็นในการ mutation |
+| `population_size` | จำนวน individual ใน population |
+| `generations` | จำนวน generation สูงสุด |
+| `crossover_rate` | ความน่าจะเป็นที่จะเกิด crossover |
+| `mutation_rate` | ความน่าจะเป็นที่จะเกิด mutation |
 | `elite_size` | จำนวนคำตอบที่ดีที่สุดที่เก็บไว้ |
-| `tournament_size` | จำนวนคำตอบที่ใช้ในการคัดเลือกแบบ tournament |
-| `penalty_weight` | น้ำหนักโทษเมื่อคำตอบผิดข้อจำกัด |
-| `random_seed` | seed สำหรับทำซ้ำผลการทดลอง |
+| `tournament_size` | จำนวนผู้เข้าแข่งขันใน Tournament Selection |
+| `random_seed` | seed สำหรับทำให้ผลการทดลองซ้ำได้ |
 
-## Workflow ที่แนะนำ
+## จุดเด่น
 
-```text
-Load data
-   -> Validate input
-   -> Generate initial population
-   -> Evaluate fitness
-   -> Selection
-   -> Crossover
-   -> Mutation
-   -> Repair and validate routes
-   -> Replace population
-   -> Stop condition
-   -> Export best solution and metrics
-```
+- ใช้ได้กับปัญหาหลากหลายรูปแบบ
+- ไม่จำเป็นต้องทราบอนุพันธ์ของ objective function
+- ค้นหาคำตอบหลายตำแหน่งพร้อมกัน
+- ปรับใช้กับปัญหาที่มีข้อจำกัดซับซ้อนได้
+- สามารถทำงานแบบขนานได้
 
-## โครงสร้างโปรเจกต์ที่แนะนำ
+## ข้อจำกัด
 
-```text
-ga002/
-├── README.md
-├── data/              # ชุดข้อมูลสำหรับทดลอง
-├── src/
-│   ├── chromosome.*   # รูปแบบ chromosome และการ decode
-│   ├── fitness.*      # การคำนวณต้นทุนและ penalty
-│   ├── operators.*    # selection, crossover และ mutation
-│   ├── solver.*       # วงจรหลักของ GA
-│   └── validation.*   # ตรวจสอบและซ่อมคำตอบ
-├── tests/             # unit tests และ test cases
-└── results/           # ผลการทดลอง กราฟ และคำตอบที่ดีที่สุด
-```
+- ไม่รับประกันคำตอบที่ดีที่สุด
+- ผลลัพธ์อาจแตกต่างกันในแต่ละครั้งเนื่องจากมีการสุ่ม
+- ต้องออกแบบ chromosome และ fitness function ให้เหมาะสม
+- การตั้งค่าพารามิเตอร์มีผลต่อคุณภาพคำตอบ
+- อาจใช้เวลาประมวลผลมากเมื่อ population หรือจำนวน generation สูง
 
-โครงสร้างจริงและคำสั่งติดตั้ง/ใช้งานจะเพิ่มเติมเมื่อเลือกภาษา เครื่องมือ และชนิดปัญหา logistics ที่จะนำมาพัฒนา
+## GA ต่างจาก DFS และ Dijkstra อย่างไร
+
+| Algorithm | ลักษณะการทำงาน | ผลลัพธ์ |
+| --- | --- | --- |
+| DFS | สำรวจโหนดในกราฟแบบลงลึก | ค้นหาหรือเยี่ยมชมโหนดตามโครงสร้างกราฟ |
+| Dijkstra | คำนวณระยะทางสั้นที่สุดบนกราฟที่ไม่มีน้ำหนักติดลบ | ให้ shortest path ที่แน่นอนภายใต้เงื่อนไขของอัลกอริทึม |
+| Genetic Algorithm | สุ่มและวิวัฒนาการกลุ่มคำตอบตามค่า fitness | ให้คำตอบที่ดีโดยประมาณ แต่ไม่รับประกัน optimum |
+
+DFS และ Dijkstra มีขั้นตอนที่กำหนดแน่นอนสำหรับปัญหากราฟ ส่วน GA เป็นกรอบวิธีค้นหาคำตอบที่ต้องออกแบบ chromosome, fitness และ operator ให้เหมาะกับแต่ละปัญหา
+
+## ตัวอย่างปัญหาที่ประยุกต์ใช้ได้
+
+- Function Optimization
+- Feature Selection
+- Scheduling
+- Traveling Salesman Problem
+- Knapsack Problem
+- Parameter Tuning
+- Rule Generation
+- Engineering Design Optimization
+
+## การประเมินผล
+
+เนื่องจาก GA มีองค์ประกอบแบบสุ่ม การทดลองควร:
+
+- กำหนด `random_seed` เพื่อให้ทำซ้ำผลได้
+- รันแต่ละ configuration หลายครั้ง
+- รายงานคำตอบที่ดีที่สุด ค่าเฉลี่ย และส่วนเบี่ยงเบนมาตรฐาน
+- บันทึก best fitness และ average fitness ในแต่ละ generation
+- เปรียบเทียบผลกับ baseline หรืออัลกอริทึมอื่น
 
 ## Roadmap
 
-- [ ] กำหนดชนิดปัญหาและข้อจำกัดที่ต้องรองรับ
-- [ ] เตรียม schema และชุดข้อมูลตัวอย่าง
-- [ ] สร้าง baseline solution สำหรับเปรียบเทียบ
-- [ ] พัฒนา chromosome และ fitness function
+- [ ] เลือกภาษาและเครื่องมือสำหรับพัฒนา
+- [ ] สร้างโครงสร้าง chromosome
+- [ ] พัฒนา fitness function
 - [ ] พัฒนา selection, crossover และ mutation
-- [ ] เพิ่มการตรวจสอบและซ่อมคำตอบที่ผิดข้อจำกัด
-- [ ] เพิ่มการบันทึกผลและกราฟ convergence
-- [ ] ทดลองปรับพารามิเตอร์และเปรียบเทียบผล
-- [ ] เพิ่ม automated tests และเอกสารวิธีใช้งาน
+- [ ] เพิ่ม elitism และเงื่อนไขหยุด
+- [ ] เพิ่มตัวอย่างปัญหาสำหรับทดสอบ
+- [ ] เพิ่ม automated tests
+- [ ] บันทึกและแสดงกราฟ convergence
+- [ ] เพิ่มเอกสารการติดตั้งและวิธีใช้งาน
 
 ## License
 
